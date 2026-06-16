@@ -1,0 +1,239 @@
+-- ============================================================
+-- UBADS - AI-Based User Behavior Anomaly Detection System
+-- Database Schema - PostgreSQL
+-- ============================================================
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ── ROLES ────────────────────────────────────────────────────
+CREATE TABLE roles (
+    id          BIGSERIAL PRIMARY KEY,
+    name        VARCHAR(50) UNIQUE NOT NULL,  -- ROLE_ADMIN, ROLE_ANALYST, ROLE_USER
+    description TEXT,
+    created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── PERMISSIONS ──────────────────────────────────────────────
+CREATE TABLE permissions (
+    id          BIGSERIAL PRIMARY KEY,
+    name        VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT
+);
+
+CREATE TABLE role_permissions (
+    role_id       BIGINT REFERENCES roles(id) ON DELETE CASCADE,
+    permission_id BIGINT REFERENCES permissions(id) ON DELETE CASCADE,
+    PRIMARY KEY(role_id, permission_id)
+);
+
+-- ── USERS ────────────────────────────────────────────────────
+CREATE TABLE users (
+    id               BIGSERIAL PRIMARY KEY,
+    uuid             UUID DEFAULT uuid_generate_v4() UNIQUE,
+    username         VARCHAR(50) UNIQUE NOT NULL,
+    email            VARCHAR(150) UNIQUE NOT NULL,
+    password_hash    VARCHAR(255) NOT NULL,
+    first_name       VARCHAR(80),
+    last_name        VARCHAR(80),
+    role_id          BIGINT REFERENCES roles(id),
+    is_active        BOOLEAN DEFAULT TRUE,
+    is_locked        BOOLEAN DEFAULT FALSE,
+    is_2fa_enabled   BOOLEAN DEFAULT FALSE,
+    totp_secret      VARCHAR(100),
+    failed_attempts  INT DEFAULT 0,
+    last_login_at    TIMESTAMPTZ,
+    last_login_ip    INET,
+    risk_score       NUMERIC(5,2) DEFAULT 0.0,
+    created_at       TIMESTAMPTZ DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_users_email      ON users(email);
+CREATE INDEX idx_users_username   ON users(username);
+CREATE INDEX idx_users_risk_score ON users(risk_score DESC);
+
+-- ── DEVICES ──────────────────────────────────────────────────
+CREATE TABLE devices (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    fingerprint  VARCHAR(255) UNIQUE NOT NULL,
+    user_agent   TEXT,
+    browser      VARCHAR(80),
+    os           VARCHAR(80),
+    device_type  VARCHAR(50),  -- desktop, mobile, tablet
+    is_trusted   BOOLEAN DEFAULT FALSE,
+    is_blacklisted BOOLEAN DEFAULT FALSE,
+    first_seen   TIMESTAMPTZ DEFAULT NOW(),
+    last_seen    TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_devices_user_id ON devices(user_id);
+
+-- ── SESSIONS ─────────────────────────────────────────────────
+CREATE TABLE sessions (
+    id             BIGSERIAL PRIMARY KEY,
+    session_token  VARCHAR(255) UNIQUE NOT NULL,
+    user_id        BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    device_id      BIGINT REFERENCES devices(id),
+    ip_address     INET,
+    geolocation    JSONB,           -- {country, city, lat, lon, isp}
+    started_at     TIMESTAMPTZ DEFAULT NOW(),
+    last_active_at TIMESTAMPTZ DEFAULT NOW(),
+    ended_at       TIMESTAMPTZ,
+    is_active      BOOLEAN DEFAULT TRUE,
+    duration_secs  INT,
+    page_count     INT DEFAULT 0
+);
+CREATE INDEX idx_sessions_user_id   ON sessions(user_id);
+CREATE INDEX idx_sessions_is_active ON sessions(is_active);
+
+-- ── USER ACTIVITY ─────────────────────────────────────────────
+CREATE TABLE user_activity (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    session_id      BIGINT REFERENCES sessions(id),
+    activity_type   VARCHAR(80) NOT NULL,  -- LOGIN, LOGOUT, PAGE_VIEW, API_CALL, DOWNLOAD, UPLOAD, etc.
+    resource        VARCHAR(500),
+    method          VARCHAR(10),           -- GET, POST, PUT, DELETE
+    status_code     INT,
+    ip_address      INET,
+    geolocation     JSONB,
+    user_agent      TEXT,
+    request_payload JSONB,
+    response_time   INT,                   -- ms
+    data_size       BIGINT,                -- bytes
+    is_success      BOOLEAN DEFAULT TRUE,
+    metadata        JSONB,                 -- mouse speed, key timing, etc.
+    timestamp       TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_activity_user_id    ON user_activity(user_id);
+CREATE INDEX idx_activity_type       ON user_activity(activity_type);
+CREATE INDEX idx_activity_timestamp  ON user_activity(timestamp DESC);
+CREATE INDEX idx_activity_ip         ON user_activity(ip_address);
+
+-- ── ANOMALY LOGS ──────────────────────────────────────────────
+CREATE TABLE anomaly_logs (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT REFERENCES users(id),
+    activity_id     BIGINT REFERENCES user_activity(id),
+    anomaly_type    VARCHAR(100) NOT NULL,
+    severity        VARCHAR(20) NOT NULL,  -- LOW, MEDIUM, HIGH, CRITICAL
+    anomaly_score   NUMERIC(6,4),          -- 0.0000 – 1.0000
+    description     TEXT,
+    features        JSONB,                 -- feature vector that triggered detection
+    ml_model        VARCHAR(80),           -- which model detected it
+    is_false_positive BOOLEAN DEFAULT FALSE,
+    reviewed_by     BIGINT REFERENCES users(id),
+    reviewed_at     TIMESTAMPTZ,
+    status          VARCHAR(30) DEFAULT 'OPEN',  -- OPEN, INVESTIGATING, RESOLVED, DISMISSED
+    detected_at     TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_anomaly_user_id   ON anomaly_logs(user_id);
+CREATE INDEX idx_anomaly_severity  ON anomaly_logs(severity);
+CREATE INDEX idx_anomaly_status    ON anomaly_logs(status);
+CREATE INDEX idx_anomaly_score     ON anomaly_logs(anomaly_score DESC);
+
+-- ── ALERTS ────────────────────────────────────────────────────
+CREATE TABLE alerts (
+    id             BIGSERIAL PRIMARY KEY,
+    anomaly_id     BIGINT REFERENCES anomaly_logs(id),
+    user_id        BIGINT REFERENCES users(id),
+    alert_type     VARCHAR(50),   -- EMAIL, SMS, DASHBOARD, WEBSOCKET
+    channel        VARCHAR(50),
+    subject        TEXT,
+    message        TEXT,
+    sent_at        TIMESTAMPTZ DEFAULT NOW(),
+    is_read        BOOLEAN DEFAULT FALSE,
+    read_at        TIMESTAMPTZ,
+    priority       VARCHAR(20) DEFAULT 'MEDIUM'
+);
+CREATE INDEX idx_alerts_user_id   ON alerts(user_id);
+CREATE INDEX idx_alerts_is_read   ON alerts(is_read);
+CREATE INDEX idx_alerts_priority  ON alerts(priority);
+
+-- ── RISK SCORES ────────────────────────────────────────────────
+CREATE TABLE risk_scores (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT REFERENCES users(id) UNIQUE,
+    overall_score   NUMERIC(5,2) DEFAULT 0.0,
+    login_score     NUMERIC(5,2) DEFAULT 0.0,
+    behavior_score  NUMERIC(5,2) DEFAULT 0.0,
+    network_score   NUMERIC(5,2) DEFAULT 0.0,
+    device_score    NUMERIC(5,2) DEFAULT 0.0,
+    risk_level      VARCHAR(20) DEFAULT 'LOW',  -- LOW, MEDIUM, HIGH, CRITICAL
+    factors         JSONB,
+    last_calculated TIMESTAMPTZ DEFAULT NOW(),
+    history         JSONB                       -- rolling 30-day history
+);
+
+-- ── ML PREDICTIONS ─────────────────────────────────────────────
+CREATE TABLE ml_predictions (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT REFERENCES users(id),
+    activity_id     BIGINT REFERENCES user_activity(id),
+    model_name      VARCHAR(100),
+    model_version   VARCHAR(20),
+    prediction      VARCHAR(50),        -- NORMAL, ANOMALY
+    confidence      NUMERIC(6,4),
+    feature_vector  JSONB,
+    explanation     JSONB,              -- SHAP values or feature importance
+    processing_ms   INT,
+    predicted_at    TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_ml_user_id   ON ml_predictions(user_id);
+CREATE INDEX idx_ml_model     ON ml_predictions(model_name);
+
+-- ── AUDIT LOGS ─────────────────────────────────────────────────
+CREATE TABLE audit_logs (
+    id          BIGSERIAL PRIMARY KEY,
+    actor_id    BIGINT REFERENCES users(id),
+    action      VARCHAR(150),
+    target_type VARCHAR(80),
+    target_id   VARCHAR(100),
+    old_value   JSONB,
+    new_value   JSONB,
+    ip_address  INET,
+    timestamp   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_audit_actor_id  ON audit_logs(actor_id);
+CREATE INDEX idx_audit_timestamp ON audit_logs(timestamp DESC);
+
+-- ── IP BLACKLIST ────────────────────────────────────────────────
+CREATE TABLE ip_blacklist (
+    id          BIGSERIAL PRIMARY KEY,
+    ip_address  INET UNIQUE NOT NULL,
+    reason      TEXT,
+    blocked_by  BIGINT REFERENCES users(id),
+    expires_at  TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── SEED DATA ──────────────────────────────────────────────────
+INSERT INTO roles(name, description) VALUES
+  ('ROLE_ADMIN',   'Full system access'),
+  ('ROLE_ANALYST', 'Read-only analytics access'),
+  ('ROLE_USER',    'Standard user');
+
+INSERT INTO permissions(name, description) VALUES
+  ('MANAGE_USERS',     'Create, update, delete users'),
+  ('VIEW_ANALYTICS',   'Access analytics dashboards'),
+  ('MANAGE_ALERTS',    'Configure and dismiss alerts'),
+  ('VIEW_LOGS',        'Access system logs'),
+  ('BLOCK_USERS',      'Block/unblock user accounts'),
+  ('MANAGE_ML',        'Configure ML models'),
+  ('EXPORT_REPORTS',   'Export data to PDF/Excel');
+
+-- Admin gets all permissions
+INSERT INTO role_permissions(role_id, permission_id)
+SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'ROLE_ADMIN';
+
+-- Analyst gets view permissions
+INSERT INTO role_permissions(role_id, permission_id)
+SELECT r.id, p.id FROM roles r, permissions p
+WHERE r.name = 'ROLE_ANALYST' AND p.name IN ('VIEW_ANALYTICS','VIEW_LOGS','MANAGE_ALERTS');
+
+-- Default admin user (password: Admin@123)
+INSERT INTO users(username, email, password_hash, first_name, last_name, role_id, is_active)
+SELECT 'admin', 'admin@ubads.com',
+  '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/leyv6GHT.sEFHSPUu',
+  'System', 'Administrator', r.id, TRUE
+FROM roles r WHERE r.name = 'ROLE_ADMIN';

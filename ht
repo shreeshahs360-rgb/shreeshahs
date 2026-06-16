@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-Based User Behaviour Anomaly Detection</title>
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial, sans-serif;
+}
+
+body{
+background:#f4f6f9;
+}
+
+.header{
+background:#0a1931;
+color:white;
+padding:15px;
+text-align:center;
+font-size:28px;
+font-weight:bold;
+}
+
+.container{
+display:grid;
+grid-template-columns:250px auto;
+}
+
+.sidebar{
+background:#16213e;
+height:100vh;
+padding:20px;
+color:white;
+}
+
+.sidebar h2{
+margin-bottom:20px;
+}
+
+.sidebar ul{
+list-style:none;
+}
+
+.sidebar ul li{
+padding:12px;
+border-bottom:1px solid #444;
+cursor:pointer;
+}
+
+.sidebar ul li:hover{
+background:#0f3460;
+}
+
+.main{
+padding:20px;
+}
+
+.cards{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:15px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:10px;
+box-shadow:0 2px 8px rgba(0,0,0,0.2);
+text-align:center;
+}
+
+.card h3{
+color:#333;
+}
+
+.card p{
+font-size:25px;
+font-weight:bold;
+color:#0f3460;
+}
+
+.section{
+background:white;
+padding:20px;
+margin-top:20px;
+border-radius:10px;
+box-shadow:0 2px 8px rgba(0,0,0,0.2);
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+table th,table td{
+border:1px solid #ddd;
+padding:10px;
+text-align:center;
+}
+
+table th{
+background:#0f3460;
+color:white;
+}
+
+.alert{
+background:red;
+color:white;
+padding:10px;
+border-radius:5px;
+margin-top:10px;
+animation:blink 1s infinite;
+}
+
+@keyframes blink{
+50%{
+opacity:0.5;
+}
+}
+
+.login-box{
+width:400px;
+margin:auto;
+margin-top:50px;
+background:white;
+padding:30px;
+border-radius:10px;
+box-shadow:0px 0px 10px gray;
+}
+
+.login-box input{
+width:100%;
+padding:10px;
+margin:10px 0;
+}
+
+.login-box button{
+width:100%;
+padding:10px;
+background:#0f3460;
+color:white;
+border:none;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+AI-Based User Behaviour Anomaly Detection System
+</div>
+
+<div class="login-box">
+<h2>User Login Interface</h2>
+
+<input type="text" placeholder="Username">
+<input type="password" placeholder="Password">
+
+<button>Login</button>
+</div>
+
+<div class="container">
+
+<div class="sidebar">
+
+<h2>Dashboard</h2>
+
+<ul>
+<li>Security Dashboard</li>
+<li>Real-Time Monitoring</li>
+<li>Anomaly Detection</li>
+<li>Alert System</li>
+<li>User Activity</li>
+<li>Reports</li>
+<li>Analytics</li>
+<li>Machine Learning</li>
+</ul>
+
+</div>
+
+<div class="main">
+
+<div class="cards">
+
+<div class="card">
+<h3>Total Users</h3>
+<p>1200</p>
+</div>
+
+<div class="card">
+<h3>Active Sessions</h3>
+<p>340</p>
+</div>
+
+<div class="card">
+<h3>Anomalies Detected</h3>
+<p>12</p>
+</div>
+
+<div class="card">
+<h3>Security Alerts</h3>
+<p>5</p>
+</div>
+
+</div>
+
+<div class="section">
+
+<h2>Real-Time Monitoring Panel</h2>
+
+<table>
+<tr>
+<th>User</th>
+<th>Location</th>
+<th>Device</th>
+<th>Login Time</th>
+<th>Status</th>
+</tr>
+
+<tr>
+<td>User101</td>
+<td>Bangalore</td>
+<td>Laptop</td>
+<td>10:45 AM</td>
+<td>Normal</td>
+</tr>
+
+<tr>
+<td>User205</td>
+<td>Unknown</td>
+<td>Mobile</td>
+<td>11:00 AM</td>
+<td>Anomaly</td>
+</tr>
+
+</table>
+
+</div>
+
+<div class="section">
+
+<h2>Anomaly Detection Results</h2>
+
+<table>
+<tr>
+<th>User ID</th>
+<th>Anomaly Score</th>
+<th>Risk Level</th>
+</tr>
+
+<tr>
+<td>205</td>
+<td>0.92</td>
+<td>High</td>
+</tr>
+
+<tr>
+<td>310</td>
+<td>0.85</td>
+<td>Medium</td>
+</tr>
+
+</table>
+
+</div>
+
+<div class="section">
+
+<h2>Alert Notification System</h2>
+
+<div class="alert">
+⚠ Suspicious Login Detected from Unknown Location
+</div>
+
+</div>
+
+<div class="section">
+
+<h2>User Activity Visualization</h2>
+
+<canvas id="activityChart"></canvas>
+
+</div>
+
+<div class="section">
+
+<h2>Reports and Analytics</h2>
+
+<ul>
+<li>Daily Security Report</li>
+<li>Weekly Behaviour Analysis</li>
+<li>Monthly Threat Report</li>
+<li>User Risk Assessment Report</li>
+</ul>
+
+</div>
+
+<div class="section">
+
+<h2>Machine Learning Model Status</h2>
+
+<table>
+
+<tr>
+<th>Algorithm</th>
+<th>Status</th>
+</tr>
+
+<tr>
+<td>Random Forest</td>
+<td>Trained</td>
+</tr>
+
+<tr>
+<td>Isolation Forest</td>
+<td>Trained</td>
+</tr>
+
+<tr>
+<td>SVM</td>
+<td>Trained</td>
+</tr>
+
+<tr>
+<td>Autoencoder</td>
+<td>Training</td>
+</tr>
+
+</table>
+
+</div>
+
+<div class="section">
+
+<h2>Backend Processing Modules</h2>
+
+<ol>
+<li>Data Collection</li>
+<li>Data Preprocessing</li>
+<li>Feature Extraction</li>
+<li>User Behaviour Profiling</li>
+<li>Machine Learning Model Training</li>
+<li>Anomaly Detection Engine</li>
+<li>Alert Generation</li>
+<li>Database Management</li>
+<li>Report Generation</li>
+<li>Continuous Learning</li>
+</ol>
+
+</div>
+
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+const ctx=document.getElementById('activityChart');
+
+new Chart(ctx,{
+type:'bar',
+data:{
+labels:['Mon','Tue','Wed','Thu','Fri','Sat'],
+datasets:[{
+label:'User Activity',
+data:[120,190,300,250,180,350]
+}]
+}
+});
+
+</script>
+
+</body>
+</html>
